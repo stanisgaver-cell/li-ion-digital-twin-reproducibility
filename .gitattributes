@@ -1,0 +1,6 @@
+# Keep the exact line endings of the archived inputs on every OS.
+data/** -text
+*.py text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.sha256 text eol=lf

@@ -1,0 +1,29 @@
+{
+  "timestamp": "20260503_005234",
+  "best_cost": 0.4504724022647091,
+  "n_dynamics": 3,
+  "total_evaluations": 6160,
+  "parameters": {
+    "alphaRTp": {
+      "value": 0.1651842221643961,
+      "bounds": [
+        0.093,
+        0.417
+      ]
+    },
+    "alphaRTm": {
+      "value": 0.0007358280070565745,
+      "bounds": [
+        0.00021,
+        0.00093
+      ]
+    },
+    "alphaRTn": {
+      "value": 0.18229313418806659,
+      "bounds": [
+        0.093,
+        0.417
+      ]
+    }
+  }
+}

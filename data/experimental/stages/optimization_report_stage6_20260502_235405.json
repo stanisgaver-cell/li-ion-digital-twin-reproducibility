@@ -1,0 +1,22 @@
+{
+  "timestamp": "20260502_235405",
+  "best_cost": 0.45472469806560467,
+  "n_dynamics": 3,
+  "total_evaluations": 4163,
+  "parameters": {
+    "KInAkk": {
+      "value": 0.6355563963643603,
+      "bounds": [
+        0.102,
+        0.819
+      ]
+    },
+    "CInAkk": {
+      "value": 83.88188744192364,
+      "bounds": [
+        45.3,
+        166.95
+      ]
+    }
+  }
+}

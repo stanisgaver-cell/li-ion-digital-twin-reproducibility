@@ -1,0 +1,22 @@
+{
+  "timestamp": "20260502_231308",
+  "best_cost": 0.4857591052371907,
+  "n_dynamics": 3,
+  "total_evaluations": 4134,
+  "parameters": {
+    "KBAkk": {
+      "value": 0.111720697274229,
+      "bounds": [
+        0.003,
+        0.14175
+      ]
+    },
+    "CBAkk": {
+      "value": 3.4231466487747095,
+      "bounds": [
+        2.13,
+        8.45
+      ]
+    }
+  }
+}
