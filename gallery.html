@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Идентификация и обучение RC-модели</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f6f7;color:#152f46;font:15px/1.45 system-ui,sans-serif}
+main{width:min(1520px,97%);margin:0 auto;padding:18px 12px}
+header,.toolbar,.nav,footer{display:flex;align-items:center;gap:12px}
+header,footer{justify-content:space-between}
+h1{font-size:clamp(18px,2.1vw,26px);margin:0;letter-spacing:-.03em}
+header span{font-size:13px;font-weight:600;color:#12695e;white-space:nowrap}
+.toolbar{margin:16px 0 12px;flex-wrap:wrap}
+label{display:grid;gap:5px;font-size:12px;font-weight:650;color:#506376;flex:1}
+label+label{flex:1.55}
+select,button,a{background:#fff;font:500 14px system-ui;color:#17364b;border:1px solid #c9d6dc;border-radius:7px;min-height:40px;padding:8px 11px;cursor:pointer;text-decoration:none}
+select{width:100%;min-width:0}
+button:hover,a:hover{background:#e5f4f0;border-color:#339082}
+:focus-visible{outline:3px solid #108479;outline-offset:2px}
+.nav{align-self:end;gap:6px}
+.nav button{font-size:18px;padding:4px 13px}
+.nav span{font-size:13px;font-variant-numeric:tabular-nums;min-width:70px;text-align:center}
+a{align-self:end;background:#00695d;color:#fff;border-color:#00695d;display:inline-flex;align-items:center}
+a:hover{background:#00554c}
+figure{background:white;margin:0;padding:12px 0;border-radius:10px;border:1px solid #dfe7ea;overflow:auto}
+img{display:block;width:100%;height:auto;max-height:calc(100vh - 242px);min-height:300px;object-fit:contain;cursor:zoom-in}
+img.zoom{width:auto;max-height:none;min-width:100%;min-height:0;cursor:zoom-out}
+footer{padding:10px 0;color:#415c70;font-size:13px;gap:20px}
+footer span+span{flex:none}
+@media (max-width:900px){main{width:100%}label,label+label{flex:100%;min-width:0}.toolbar{gap:9px}a{margin-left:auto}footer{display:block}footer span+span{display:none}header span{display:none}figure{padding:0}img{min-height:0;max-height:none}}
+@media print{body{background:white}header,.toolbar,footer{display:none}figure{border:none}img,img.zoom{width:100%;height:auto;min-width:0;max-height:none}}
+</style>
+<main>
+<header><h1>Идентификация и обучение RC-модели</h1><span id="count"></span></header>
+<div class="toolbar">
+<label>Раздел<select id="group"></select></label>
+<label>График<select id="chart"></select></label>
+<div class="nav"><button id="prev" title="Предыдущий график" aria-label="Предыдущий график">←</button>
+<span id="pos" aria-live="polite"></span><button id="next" title="Следующий график" aria-label="Следующий график">→</button></div>
+<a id="save" download>Скачать PNG</a>
+</div>
+<figure><img id="image" alt="График" tabindex="0" role="button" aria-pressed="false" title="Увеличить или уменьшить"></figure>
+<footer><span id="note"></span><span>← → Перелистывание &nbsp; · &nbsp; Нажмите на график для увеличения</span></footer>
+<noscript>Для переключения графиков нужен JavaScript. Можно открыть PNG прямо из папки с этой страницей.</noscript>
+</main>
+<script>
+const files = /* FIGURES */;
+const $=id=>document.getElementById(id);
+const group=$("group"), chart=$("chart"), img=$("image");
+const groups=[...new Set(files.map(x=>x.group))];
+groups.forEach(g=>group.add(new Option(g+'  ('+files.filter(x=>x.group===g).length+')',g)));
+$("count").textContent=files.length+" графиков";
+let items=[];
+function show(file) {
+  const match=files.find(x=>x.file===file) || files[0];
+  if(group.value!==match.group || items.length===0 || items[0].group!==match.group) {
+    group.value=match.group;
+    items=files.filter(x=>x.group===match.group);
+    chart.replaceChildren(...items.map(x=>new Option(x.title,x.file)));
+  }
+  chart.value=match.file;
+  img.src=match.file;
+  img.alt=match.group+" — "+match.title;
+  img.classList.remove("zoom");
+  img.setAttribute("aria-pressed","false");
+  $("save").href=match.file;
+  $("save").download=match.file;
+  $("pos").textContent=(files.indexOf(match)+1)+" / "+files.length;
+  document.title=img.alt;
+  let note="J рассчитан по сохранённым выходам каждого этапа.";
+  if(match.file.includes("stage") && match.file!=="stages.png") note="Сравнение на интервале наблюдений. Индексы Dyn относятся к указанной главе.";
+  if(match.file.includes("ch3_") && !match.file.includes("stage")) note="Глава 3. Повторное обучение на 42 сохранившихся кривых. Есть расхождения с мартовским расчётом.";
+  if(match.file.includes("ch4_") && !match.file.includes("stage")) note="Глава 4. Повторное обучение на 72 расчётных кривых из комплекта Дисс_05.";
+  if(match.file.includes("lodo")) note="Глава 4. Для каждой кривой приведены показатели при её исключении из обучения регрессии. Источник — архивный отчёт.";
+  if(match.file.includes("control")) note="Глава 4. Четыре расчётных ряда вне обучения. Порог для версии из диссертации равен 2,5 В.";
+  if(match.file==="dyn4.png") note="Стендовая проверка полной модели. На этом графике ошибка определена как модель минус опыт.";
+  if(match.file.includes("original")) note="Исходный рисунок из архива. Для сравнения с повторным обучением выберите в этом же разделе графики разрядов и ошибок.";
+  $("note").textContent=note;
+}
+function step(n) {
+  const i=files.findIndex(x=>x.file===chart.value);
+  location.hash=files[(i+n+files.length)%files.length].file;
+}
+function zoom() {img.setAttribute("aria-pressed",img.classList.toggle("zoom"));}
+group.onchange=()=>{location.hash=files.find(x=>x.group===group.value).file;};
+chart.onchange=()=>{location.hash=chart.value;};
+$("prev").onclick=()=>step(-1);
+$("next").onclick=()=>step(1);
+img.onclick=zoom;
+document.onkeydown=e=>{
+  if(e.target.tagName==="SELECT" || e.altKey || e.ctrlKey || e.metaKey) return;
+  if(e.key==="ArrowLeft") step(-1);
+  if(e.key==="ArrowRight") step(1);
+  if(e.target===img && (e.key==="Enter" || e.key===" ")){e.preventDefault();zoom();}
+};
+window.onhashchange=()=>show(location.hash.slice(1));
+show(location.hash.slice(1));
+</script>
+</html>

@@ -1,9 +1,11 @@
 """Проверка чисел диссертации по рядам и журналам расчётов. Python 3.10+."""
 import csv
+import gzip
 import hashlib
 import json
 import math
 from bisect import bisect_left
+from itertools import groupby
 from pathlib import Path
 from statistics import fmean, median
 
@@ -338,6 +340,72 @@ def rc_controls(span):
             print(f"Пример (4.5)   вклад U {du:.6f}   вклад времени {dt:.6f}")
 
 
+def training_voltages(chapter):
+    """По отсчётам нового прогона проверяем сводку и, в главе 4, архивные строки."""
+    root = DATA / "training" / f"chapter{chapter}"
+    run = json.loads((root / "run.json").read_text(encoding="ascii"))
+    expected = run["passes"][-1]["metrics"]
+    if chapter == 4:
+        pdf = DATA / "rc/pdf_stage12"
+        with (pdf / "training_report.csv").open(newline="", encoding="utf-8") as file:
+            report = list(csv.DictReader(file, delimiter=";"))
+        with (pdf / "coefficients.json").open(encoding="utf-8") as file:
+            coeff = json.load(file)
+        fitted = run["passes"][-1]
+        for key in ("coef", "tau", "intercept"):
+            a, b = fitted[key], coeff[key]
+            pairs = [(a, b)] if key == "intercept" else zip(a, b, strict=True)
+            if any(abs(x-y) > 1e-8 for x, y in pairs):
+                raise ValueError(f"Глава 4. Расхождение с архивом по {key}")
+
+    def score(y, errors):
+        mean = fmean(y)
+        mse = fmean(e*e for e in errors)
+        return (1-mse/fmean((v-mean)**2 for v in y), math.sqrt(mse), fmean(map(abs, errors)))
+
+    y, fit, cal = [], [], []
+    with gzip.open(root / "voltages.csv.gz", "rt", encoding="ascii", newline="") as stream:
+        reader = csv.reader(stream, delimiter=";")
+        if next(reader) != ["id", "Time_s", "U_ref_V", "U_fit_V", "U_cal_V"]:
+            raise ValueError("Неверные столбцы напряжений")
+        groups = groupby(reader, key=lambda row: int(row[0]))
+        for p, (ident, rows) in zip(run["profiles"], groups, strict=True):
+            start = len(y)
+            last = 20
+            for _, t, ref, raw, adjusted in rows:
+                u = float(ref)
+                if int(t) <= last or not 1 <= u <= 5:
+                    raise ValueError(f"Неверное время или напряжение в профиле {ident}")
+                last = int(t)
+                y.append(u)
+                fit.append(u-float(raw))
+                cal.append(u-float(adjusted))
+            if ident != p["id"] or len(y)-start != p["n"]:
+                raise ValueError(f"Несогласованные данные ряда {ident}")
+            if chapter == 4:
+                row = report[ident-1]
+                if p["file"] != row["file"] or p["n"] != int(row["n_points"]):
+                    raise ValueError(f"Расхождение с отчётом по ряду {ident}")
+                fields = ("R2_calibrated", "RMSE_calibrated_V", "MAE_calibrated_V")
+                for k, value in zip(fields, score(y[start:], cal[start:]), strict=True):
+                    check(f"Ряд {ident}, {k}", value, row[k])
+    check("Число кривых", len(run["profiles"]), "42" if chapter == 3 else "72")
+    check("Число отсчётов", len(y), str(expected["n_points"]))
+    r2, rmse, mae = score(y, fit)
+    for k, v in zip(("r2", "rmse", "mae"), (r2, rmse, mae), strict=True):
+        if not math.isclose(v, expected[k], rel_tol=0, abs_tol=1e-10):
+            raise ValueError(f"Расхождение с повторным обучением главы {chapter}, {k}")
+    a, b, c = score(y, cal)
+    print(f"Глава {chapter}, повторное обучение   {len(y)} точек   R² {r2:.4f}   RMSE {rmse:.4f} В   MAE {mae:.4f} В")
+    print(f"После калибровки начальных состояний   R² {a:.4f}   RMSE {b:.4f} В   MAE {c:.4f} В")
+    if chapter == 4:
+        for k, v in zip(["0.9849", "0.0544", "0.0277"], (r2, rmse, mae), strict=True):
+            check("Таблица 4.6, обучение", v, k)
+        print("Совпали параметры RC и три метрики каждой из 72 кривых в точности архивного отчёта.")
+    else:
+        print("В PDF для главы 3 указаны 256208 точек и RMSE 0.1097 В. Повторный расчёт отличается.")
+
+
 def main():
     check_files()
     check_logs()
@@ -370,6 +438,9 @@ def main():
     training(rows)
     span = validation()
     rc_controls(span)
+    print("\nЧисленные данные графиков обучения RC")
+    for chapter in (3, 4):
+        training_voltages(chapter)
     print("\nСверка завершена. Учтена разница округления в таблице 4.4.")
 
 
